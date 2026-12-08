@@ -60,11 +60,14 @@ bash scripts/split-aloha/piperx_sdk/init_can.sh
 | `can_left_main` | `1-6.4.4:1.0` |
 | `can_right_main` | `1-6.4.3:1.0` |
 | `can_left_slave` | `1-1:1.0` |
-| `can_right_slave` | `1-12:1.0` |
+| `can_right_slave` | `1-2:1.0` |
 
 For firmware teaching, pass `--interfaces-only` to keep the current arm modes.
-For policy-only deployment, pass `--followers-only`. The
-`--left-usb` and `--right-usb` options override follower USB addresses.
+For policy-only deployment with just the two follower CAN adapters, run:
+
+```bash
+bash scripts/split-aloha/piperx_sdk/init_can.sh --followers-only
+```
 
 #### Piper-X dynamics models for MIT experiments
 

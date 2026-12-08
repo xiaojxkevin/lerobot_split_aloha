@@ -108,14 +108,14 @@ fi
 # 预定义的 USB 端口、目标接口名称及其比特率（在多个 CAN 模块时使用）
 if [ "$EXPECTED_CAN_COUNT" -ne 1 ]; then
     declare -A USB_PORTS 
-    USB_PORTS["1-6.4.3:1.0"]="can_right_main:1000000"
     USB_PORTS["1-2:1.0"]="can_right_slave:1000000"
     USB_PORTS["1-1:1.0"]="can_left_slave:1000000"
+    USB_PORTS["1-6.4.3:1.0"]="can_right_main:1000000"
     USB_PORTS["1-6.4.4:1.0"]="can_left_main:1000000"
-    # USB_PORTS["1-13.2:1.0"]="can_right_main:1000000"
-    # USB_PORTS["1-13.4.1:1.0"]="can_right_slave:1000000"
-    # USB_PORTS["1-13.3:1.0"]="can_left_slave:1000000"
-    # USB_PORTS["1-13.1:1.0"]="can_left_main:1000000"
+    # USB_PORTS["1-12:1.0"]="can_right_slave:1000000"
+    # USB_PORTS["1-13:1.0"]="can_left_slave:1000000"
+    # USB_PORTS["1-6.4.3:1.0"]="can_right_main:1000000"
+    # USB_PORTS["1-6.4.4:1.0"]="can_left_main:1000000"
 fi
 
 # 获取当前系统中的 CAN 模块数量
