@@ -508,6 +508,8 @@ def send_next_action(
     ctx: RolloutContext,
     interpolator: ActionInterpolator,
     timer: CycleTimer | None = None,
+    *,
+    stop_requested: Callable[[], bool] | None = None,
 ) -> EnvTransition | None:
     """Dispatch the next action to the robot.
 
@@ -555,7 +557,7 @@ def send_next_action(
         timer=timer,
         on_prediction=predictions.append,
     )
-    if interp is None:
+    if interp is None or (stop_requested is not None and stop_requested()):
         return None
 
     if len(interp) != len(ordered_keys):
@@ -563,6 +565,8 @@ def send_next_action(
     action_dict = {k: interp[i].item() for i, k in enumerate(ordered_keys)}
     with section("send"):
         processed = ctx.processors.robot_action_processor((action_dict, obs_raw))
+        if stop_requested is not None and stop_requested():
+            return None
         if not commit_action(engine, interpolator, lambda: wrapper.send_action(processed), hold=hold):
             return None
     return create_transition(action=action_dict, prediction=predictions[-1] if predictions else None)

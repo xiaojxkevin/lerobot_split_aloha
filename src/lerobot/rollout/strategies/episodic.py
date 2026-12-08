@@ -32,6 +32,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import time
+from threading import Event
 
 from lerobot.common.control_utils import (
     follower_smooth_move_to,
@@ -41,12 +42,14 @@ from lerobot.common.control_utils import (
 from lerobot.configs import parser
 from lerobot.datasets import LeRobotDataset, VideoEncodingManager
 from lerobot.processor import transition_to_robot_action
+from lerobot.robots.bi_piperx_follower import BiPiperXFollower
 from lerobot.robots.utils import episode_ended
 from lerobot.teleoperators import Teleoperator
+from lerobot.teleoperators.bi_piperx_leader.mit_control import check_enabled, check_status, home_arms
 from lerobot.utils.constants import ACTION, OBS_STR
 from lerobot.utils.cycle_timer import CycleTimer
 from lerobot.utils.feature_utils import build_dataset_frame
-from lerobot.utils.keyboard_input import init_keyboard_listener
+from lerobot.utils.keyboard_input import apply_recording_control, create_key_listener, init_keyboard_listener
 from lerobot.utils.robot_utils import precise_sleep
 from lerobot.utils.utils import log_say
 from lerobot.utils.visualization_utils import log_visualization_data
@@ -85,6 +88,9 @@ class EpisodicStrategy(RolloutStrategy):
         super().__init__(config)
         self._listener = None
         self._events: dict[str, bool] | None = None
+        self._accept_episode_keys = False
+        self._waiting_at_zero = False
+        self._start_next_episode = Event()
 
     def setup(self, ctx: RolloutContext) -> None:
         """Start the inference engine and attach the keyboard listener."""
@@ -103,8 +109,70 @@ class EpisodicStrategy(RolloutStrategy):
             else:
                 logger.info("Propagating --duration=%s to --dataset.episode_time_s", cfg.duration)
                 dataset_cfg.episode_time_s = cfg.duration
-        self._listener, self._events = init_keyboard_listener()
+        if self.config.piperx_episode_home:
+            self._events = dict(exit_early=False, rerecord_episode=False, stop_recording=False)
+            self._listener = create_key_listener(
+                self._on_piperx_key,
+                controls_help="Right: save and advance, Left: retry, n: start after reset, Esc: finish",
+            )
+            if self._listener is None:
+                raise RuntimeError("Piper-X episodic rollout requires an interactive keyboard.")
+        else:
+            self._listener, self._events = init_keyboard_listener()
         logger.info("Episodic strategy ready")
+
+    def _on_piperx_key(self, key: str) -> None:
+        if self._events is None:
+            return
+        if key == "esc" or (self._accept_episode_keys and key in {"left", "right"}):
+            apply_recording_control(key, self._events)
+        elif self._waiting_at_zero and key.lower() == "n":
+            self._start_next_episode.set()
+
+    @staticmethod
+    def _piperx_follower(ctx: RolloutContext) -> BiPiperXFollower:
+        robot = ctx.hardware.robot_wrapper
+        if not isinstance(robot.inner, BiPiperXFollower) or robot.hardware_failure is not None:
+            raise RuntimeError("Cannot command the joint-zero pose after a Piper-X hardware fault.")
+        return robot.inner
+
+    def _home_piperx_episode(self, ctx: RolloutContext, episode_index: int, phase: str) -> bool:
+        logger.info("Episode %d [%s] returning both arms to joint zero", episode_index, phase)
+        follower = self._piperx_follower(ctx)
+        if follower.config.host_can_control_on_connect:
+            for arm in follower.arms:
+                check_status(arm, require_can_control=True)
+        homed = home_arms(
+            follower.arms,
+            duration_s=3.0,
+            stop_requested=ctx.runtime.shutdown_event.is_set,
+        )
+        if homed:
+            logger.info("Episode %d [%s] joint-zero feedback verified on both arms", episode_index, phase)
+        else:
+            logger.warning("Episode %d [%s] joint-zero return cancelled", episode_index, phase)
+        return homed
+
+    def _wait_at_piperx_zero(self, ctx: RolloutContext, events: dict[str, bool]) -> None:
+        arms = self._piperx_follower(ctx).arms
+        stopping = ctx.runtime.shutdown_event.is_set
+        self._start_next_episode.clear()
+        self._waiting_at_zero = True
+        logger.info("Arms at joint zero. Reset the scene, clear the workspace, then press n. Esc ends the session.")
+        try:
+            while not stopping() and not events["stop_recording"]:
+                for arm in arms:
+                    check_status(arm, expected_motion_mode=arm.driver.ARM_STATUS.ModeFeedback.MOVE_J)
+                    check_enabled(arm, "episode reset")
+                if stopping() or events["stop_recording"]:
+                    break
+                if self._start_next_episode.is_set():
+                    break
+                for arm in arms:
+                    arm.driver.move_js([0.0] * 6)
+                self._start_next_episode.wait(1.0 / ctx.runtime.cfg.fps)
+        finally:
+            self._waiting_at_zero = False
 
     def run(self, ctx: RolloutContext) -> None:
         """Main multi-episode recording loop."""
@@ -124,6 +192,15 @@ class EpisodicStrategy(RolloutStrategy):
         reset_time_s = dataset_cfg.reset_time_s
         num_episodes = dataset_cfg.num_episodes
         play_sounds = cfg.play_sounds
+        if self.config.piperx_episode_home:
+            logger.info(
+                "Piper-X rollout: output=%s task=%s episodes=%d time_limit=%ss fps=%g",
+                dataset.root,
+                dataset_cfg.single_task,
+                num_episodes,
+                episode_time_s,
+                fps,
+            )
 
         display_compressed = (
             True
@@ -142,21 +219,37 @@ class EpisodicStrategy(RolloutStrategy):
                     if ctx.runtime.shutdown_event.is_set():
                         break
 
+                    episode_index = dataset.num_episodes
+                    if self.config.piperx_episode_home:
+                        if not self._home_piperx_episode(ctx, episode_index, "start"):
+                            break
+                        if events["stop_recording"] or ctx.runtime.shutdown_event.is_set():
+                            break
+                        logger.info("Episode %d policy running", episode_index)
+
                     self._start_episode(robot, timer)
 
-                    log_say(f"Recording episode {dataset.num_episodes}", play_sounds)
-                    self._policy_loop(
-                        ctx=ctx,
-                        robot=robot,
-                        events=events,
-                        features=features,
-                        timer=timer,
-                        control_time_s=episode_time_s,
-                        dataset=dataset,
-                    )
+                    log_say(f"Recording episode {episode_index}", play_sounds)
+                    self._accept_episode_keys = self.config.piperx_episode_home
+                    try:
+                        self._policy_loop(
+                            ctx=ctx,
+                            robot=robot,
+                            events=events,
+                            features=features,
+                            timer=timer,
+                            control_time_s=episode_time_s,
+                            dataset=dataset,
+                        )
+                    finally:
+                        self._accept_episode_keys = False
 
-                    # Reset phase, skip after the last episode (but run when re-recording)
-                    if not events["stop_recording"] and (
+                    if self.config.piperx_episode_home:
+                        if ctx.runtime.shutdown_event.is_set():
+                            break
+                        if not self._home_piperx_episode(ctx, episode_index, "end"):
+                            break
+                    elif not events["stop_recording"] and (
                         recorded_episodes < num_episodes - 1 or events["rerecord_episode"]
                     ):
                         log_say("Reset the environment", play_sounds)
@@ -209,16 +302,29 @@ class EpisodicStrategy(RolloutStrategy):
                         events["exit_early"] = False
                         dataset.clear_episode_buffer()
                         timer.log_episode_summary("discarded episode")
+                        if self.config.piperx_episode_home:
+                            logger.info("Episode %d discarded; next attempt keeps the same index", episode_index)
 
                         # returns to its initial joint positions captured at startup
-                        if not teleop and self.config.reset_to_initial_position:
-                            self.return_to_initial_position(hw=ctx.hardware, duration_s=1)
+                        if not self.config.piperx_episode_home:
+                            if not teleop and self.config.reset_to_initial_position:
+                                self.return_to_initial_position(hw=ctx.hardware, duration_s=1)
+                            continue
+                    elif not self.config.piperx_episode_home or dataset.has_pending_frames():
+                        dataset.save_episode()
+                        recorded_episodes += 1
+                        timer.log_episode_summary(f"episode {dataset.num_episodes}")
+                        if self.config.piperx_episode_home:
+                            logger.info("Episode %d saved (%d/%d)", episode_index, recorded_episodes, num_episodes)
+                    else:
+                        logger.info("Episode %d had no frames; next attempt keeps the same index", episode_index)
 
-                        continue
-
-                    dataset.save_episode()
-                    recorded_episodes += 1
-                    timer.log_episode_summary(f"episode {dataset.num_episodes}")
+                    if (
+                        self.config.piperx_episode_home
+                        and recorded_episodes < num_episodes
+                        and not events["stop_recording"]
+                    ):
+                        self._wait_at_piperx_zero(ctx, events)
             finally:
                 # Save any frames buffered in the current episode so an unexpected
                 # exception or KeyboardInterrupt does not silently drop recorded data.
@@ -226,7 +332,10 @@ class EpisodicStrategy(RolloutStrategy):
                 logger.info("Episodic control loop ended — saving any in-progress episode")
                 timer.log_run_summary()
                 with contextlib.suppress(Exception):
-                    dataset.save_episode()
+                    if self.config.piperx_episode_home and events["rerecord_episode"]:
+                        dataset.clear_episode_buffer()
+                    else:
+                        dataset.save_episode()
 
     def _policy_loop(
         self,
@@ -244,6 +353,9 @@ class EpisodicStrategy(RolloutStrategy):
         summary spans the session; the caller re-arms it between episodes.
         """
         interpolator = self._require_interpolator()
+
+        def stop_requested() -> bool:
+            return events["exit_early"] or ctx.runtime.shutdown_event.is_set()
 
         timestamp = 0.0
         start_t = time.perf_counter()
@@ -266,7 +378,10 @@ class EpisodicStrategy(RolloutStrategy):
             if self._handle_warmup(ctx.runtime.cfg.use_torch_compile, timer):
                 continue
 
-            step = send_next_action(obs_processed, obs, ctx, interpolator, timer)
+            if self.config.piperx_episode_home:
+                step = send_next_action(obs_processed, obs, ctx, interpolator, timer, stop_requested=stop_requested)
+            else:
+                step = send_next_action(obs_processed, obs, ctx, interpolator, timer)
 
             if step is not None:
                 action_dict = transition_to_robot_action(step)
@@ -345,6 +460,18 @@ class EpisodicStrategy(RolloutStrategy):
     def teardown(self, ctx: RolloutContext) -> None:
         """Finalise dataset, stop listener, push to hub, and disconnect hardware."""
         cfg = ctx.runtime.cfg
+        try:
+            self._finalize_recording(ctx)
+        finally:
+            self._teardown_hardware(
+                ctx.hardware,
+                return_to_initial_position=cfg.return_to_initial_position and not self.config.piperx_episode_home,
+            )
+        log_say("Exiting", cfg.play_sounds)
+        logger.info("Episodic strategy teardown complete")
+
+    def _finalize_recording(self, ctx: RolloutContext) -> None:
+        cfg = ctx.runtime.cfg
         play_sounds = cfg.play_sounds
 
         log_say("Stop recording", play_sounds, blocking=True)
@@ -368,10 +495,3 @@ class EpisodicStrategy(RolloutStrategy):
         ):
             logger.info("Dataset uploaded to hub")
             log_say("Dataset uploaded to hub", play_sounds)
-
-        self._teardown_hardware(
-            ctx.hardware,
-            return_to_initial_position=cfg.return_to_initial_position,
-        )
-        log_say("Exiting", play_sounds)
-        logger.info("Episodic strategy teardown complete")

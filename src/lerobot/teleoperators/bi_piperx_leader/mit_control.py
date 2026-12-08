@@ -192,8 +192,12 @@ class MITDrag:
         return hold == 0.0
 
 
-def home_arms(arms: Sequence[PiperXArm], duration_s: float) -> None:
-    """Hold each arm at its own measured pose in JS, then interpolate to joint zero."""
+def home_arms(
+    arms: Sequence[PiperXArm], duration_s: float, *, stop_requested: Callable[[], bool] | None = None
+) -> bool:
+    """Hold each measured pose in JS, then interpolate to joint zero. Return false when cancelled."""
+    if stop_requested is not None and stop_requested():
+        return False
     initial_targets = []
     for arm in arms:
         if not all(lower <= 0 <= upper for lower, upper in arm.limits):
@@ -207,20 +211,25 @@ def home_arms(arms: Sequence[PiperXArm], duration_s: float) -> None:
 
     started_at = time.monotonic()
     while True:
+        if stop_requested is not None and stop_requested():
+            return False
         tick = time.monotonic()
         elapsed = tick - started_at
         homing_elapsed = elapsed - _JS_HANDOFF_HOLD_S
         remaining = min(1.0, max(0.0, 1.0 - homing_elapsed / duration_s))
         max_error = 0.0
-        for arm, initial in zip(arms, initial_targets, strict=True):
+        for arm in arms:
             js_mode = arm.driver.ARM_STATUS.ModeFeedback.MOVE_J
             check_status(arm, expected_motion_mode=js_mode if homing_elapsed >= 0 else None)
             check_enabled(arm, "homing")
             max_error = max(max_error, max(map(abs, arm.get_joint_positions())))
+        if stop_requested is not None and stop_requested():
+            return False
+        for arm, initial in zip(arms, initial_targets, strict=True):
             arm.driver.move_js((initial * remaining).tolist())
         if remaining == 0:
             if max_error <= math.radians(3.0):
-                return
+                return True
             if homing_elapsed >= duration_s + 2.0:
                 raise RuntimeError(
                     f"Piper-X homing timed out with {math.degrees(max_error):.1f}° joint error."

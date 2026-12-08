@@ -49,7 +49,6 @@ from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from pprint import pformat
-from threading import Event
 from typing import Any
 
 import numpy as np
@@ -57,8 +56,6 @@ from PIL import Image
 
 from lerobot.cameras import (  # noqa: F401
     CameraConfig,
-    ColorMode,
-    make_cameras_from_configs,
     opencv,
     realsense,
 )
@@ -94,8 +91,7 @@ from lerobot.robots.utils import check_control_rate, episode_ended
 from lerobot.utils.constants import ACTION, OBS_IMAGES
 from lerobot.utils.cycle_timer import CycleTimer
 from lerobot.utils.import_utils import register_third_party_plugins
-from lerobot.utils.keyboard_input import create_key_listener
-from lerobot.utils.rerun_visualization import init_rerun, log_rerun_data, shutdown_rerun
+from lerobot.utils.layout_preview import preview_layout
 from lerobot.utils.utils import (
     init_logging,
     log_say,
@@ -154,39 +150,15 @@ def _confirm_initial_layout(cfg: ReplayConfig, dataset: LeRobotDataset, camera_c
             pixels = np.rint(np.clip(pixels, 0, 1) * 255)
         reference = Image.fromarray(pixels.astype(np.uint8))
 
-    displayed = Event()
-    confirmed = Event()
-    cancelled = Event()
-
-    def on_key(key: str) -> None:
-        if key.lower() in ("esc", "q"):
-            cancelled.set()
-        elif key.lower() in ("right", "n") and displayed.is_set():
-            confirmed.set()
-
-    camera = make_cameras_from_configs({"layout": camera_config})["layout"]
-    with ExitStack() as resources:
-        listener = create_key_listener(on_key, controls_help="Right/n to start replay, Esc/q to cancel")
-        if listener is None:
-            raise RuntimeError("Initial layout requires a keyboard listener or an interactive terminal.")
-        resources.callback(listener.stop)
-        resources.enter_context(camera)
-        init_rerun("lerobot_replay_layout", ip=cfg.layout_display_ip, port=cfg.layout_display_port)
-        resources.callback(shutdown_rerun)
-        logging.info("Arrange episode %d. Right/n starts replay, Esc/q cancels.", cfg.dataset.episode)
-        overlay_reference = reference
-        while not (confirmed.is_set() or cancelled.is_set()):
-            frame = camera.async_read()
-            if getattr(camera_config, "color_mode", ColorMode.RGB) == ColorMode.BGR:
-                frame = frame[..., ::-1]
-            live = Image.fromarray(frame).convert("RGB")
-            if overlay_reference.size != live.size:
-                overlay_reference = reference.resize(live.size, Image.Resampling.BILINEAR)
-            overlay = Image.blend(live, overlay_reference, cfg.layout_alpha)
-            log_rerun_data(observation={"initial_layout": np.asarray(overlay)}, compress_images=True)
-            displayed.set()
-            cancelled.wait(0.1)
-    return confirmed.is_set() and not cancelled.is_set()
+    name = str(cfg.layout_reference_path) if cfg.layout_reference_path else f"episode {cfg.dataset.episode}"
+    return preview_layout(
+        camera_config,
+        [(name, reference)],
+        alpha=cfg.layout_alpha,
+        display_ip=cfg.layout_display_ip,
+        display_port=cfg.layout_display_port,
+        confirm_replay=True,
+    )
 
 
 def _trace_positions(values: RobotAction, names: list[str]) -> dict[str, float | None]:

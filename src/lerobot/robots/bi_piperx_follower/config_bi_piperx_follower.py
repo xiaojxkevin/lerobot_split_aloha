@@ -29,6 +29,8 @@ class BiPiperXFollowerConfig(RobotConfig):
     joint_command: Literal["move_js"] = "move_js"
     feedback_max_age_s: float = 0.25
     enable_timeout_s: float = 3.0
+    # Set only for a session where the operator has confirmed host control.
+    host_can_control_on_connect: bool = False
 
     def __post_init__(self) -> None:
         super().__post_init__()

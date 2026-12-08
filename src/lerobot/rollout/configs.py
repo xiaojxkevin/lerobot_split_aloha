@@ -196,6 +196,9 @@ class EpisodicStrategyConfig(RolloutStrategyConfig):
     # Otherwise, leave the robot in its current position.
     reset_to_initial_position: bool = True
 
+    # Use joint zero between Split-ALOHA episodes and wait for an operator to start again.
+    piperx_episode_home: bool = False
+
     # Whether to turn on or off the leader -> follower smooth handover behavior.
     # When False, fallback to follower -> leader handover.
     # Note that leader -> follower handover is only supported when the leader has `send_feedback` capability.
@@ -380,6 +383,14 @@ class RolloutConfig:
                 f"{strategy.type} strategy does not record data: drop the --dataset.* flags "
                 "or pick a recording strategy."
             )
+        if isinstance(strategy, EpisodicStrategyConfig) and strategy.piperx_episode_home:
+            if (
+                self.robot is None
+                or self.robot.type not in {"bi_piperx_follower", "bi_piper_follower"}
+                or self.teleop is not None
+                or not isinstance(self.inference, SyncInferenceConfig)
+            ):
+                raise ValueError("Piper-X episode homing requires a synchronous dual Piper-X rollout without teleop.")
         if self.dataset is not None and not self.dataset.repo_id:
             raise ValueError("--dataset.repo_id must be set when passing --dataset.* flags")
         # One frame is recorded per control cycle: a dataset at another rate would replay at the wrong speed.

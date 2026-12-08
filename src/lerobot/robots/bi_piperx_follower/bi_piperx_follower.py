@@ -1,3 +1,4 @@
+import logging
 import math
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import ExitStack
@@ -7,11 +8,15 @@ from typing import Any
 from lerobot.cameras.utils import make_cameras_from_configs
 from lerobot.lerobot_types import RobotAction, RobotObservation
 from lerobot.piperx import ACTION_KEYS, LEGACY_GRIPPER_PER_METER, PiperXArm
+from lerobot.teleoperators.bi_piperx_leader.can_control import ensure_can_control
+from lerobot.teleoperators.bi_piperx_leader.mit_control import check_status
 from lerobot.utils.decorators import check_if_already_connected, check_if_not_connected
 
 from ..robot import Robot
 from .config_bi_piperx_follower import BiPiperXFollowerConfig
 from .controller_limits import PiperControllerLimits
+
+logger = logging.getLogger(__name__)
 
 
 class PiperArm(PiperXArm):
@@ -134,11 +139,22 @@ class BiPiperXFollower(Robot):
                 directory = self.config.follower_calibration_dir
                 calibration_file = directory / f"follower_{side}.json" if directory is not None else None
                 arm.connect(resources, calibration_file, limits.firmware_profile)
+            if self.config.host_can_control_on_connect:
+                for arm in self.arms:
+                    logger.info("%s: checking host CAN control", arm.config.port)
+                    try:
+                        switched = ensure_can_control(arm, operator_confirmed=True)
+                    except RuntimeError as exc:
+                        raise RuntimeError(f"{arm.config.port}: cannot select host CAN control: {exc}") from exc
+                    logger.info("%s: %s", arm.config.port, "CAN_CTRL confirmed" if switched else "already in CAN_CTRL")
             for arm in self.arms:
                 limits.apply(arm.driver, arm.config.port)
             for camera in self.cameras.values():
                 camera.connect()
                 resources.callback(camera.disconnect)
+            if self.config.host_can_control_on_connect:
+                for arm in self.arms:
+                    check_status(arm, require_can_control=True)
             for arm in self.arms:
                 arm.enable(self.config.enable_timeout_s)
             self._executor = resources.enter_context(ThreadPoolExecutor(max_workers=2))

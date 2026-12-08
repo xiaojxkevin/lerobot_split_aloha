@@ -1,4 +1,4 @@
-"""Select host CAN control for a connected Piper-X leader."""
+"""Select host CAN control for a connected Piper-X arm."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from lerobot.utils.import_utils import _can_available, require_package
 
 if TYPE_CHECKING:
-    from .bi_piperx_leader import PiperXLeaderArm
+    from lerobot.piperx import PiperXArm
 
 if TYPE_CHECKING or _can_available:
     import can
@@ -20,7 +20,7 @@ _FEEDBACK_TIMEOUT_S = 2.0
 
 
 def _wait_for_status(
-    arm: PiperXLeaderArm, expected_mode: int | None = None, *, sample: Callable[[Any], None] | None = None
+    arm: PiperXArm, expected_mode: int | None = None, *, sample: Callable[[Any], None] | None = None
 ) -> Any:
     deadline = time.monotonic() + _FEEDBACK_TIMEOUT_S
     last_error = ""
@@ -44,7 +44,7 @@ def _wait_for_status(
 
 
 def _request_mode(
-    arm: PiperXLeaderArm,
+    arm: PiperXArm,
     bus: can.BusABC,
     mode: int,
     *,
@@ -72,7 +72,7 @@ def _request_mode(
     _wait_for_status(arm, mode, sample=sample)
 
 
-def ensure_can_control(arm: PiperXLeaderArm, *, operator_confirmed: bool = False) -> bool:
+def ensure_can_control(arm: PiperXArm, *, operator_confirmed: bool = False) -> bool:
     """Confirm CAN control and return whether a mode change was made."""
     status = _wait_for_status(arm)
     modes = arm.driver.ARM_STATUS.CtrlMode
