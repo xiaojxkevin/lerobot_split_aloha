@@ -119,6 +119,21 @@ def test_cycle_timer_warns_once_per_over_budget_cycle(caplog, clock, fps, multip
     assert "Dataset frames" in warnings[0].getMessage()
 
 
+@pytest.mark.parametrize(("setting", "level"), [("1", logging.DEBUG), ("0", logging.WARNING)])
+def test_slow_loop_log_level(monkeypatch, caplog, clock, setting: str, level: int) -> None:
+    monkeypatch.setenv("LEROBOT_SLOW_LOOP_DEBUG", setting)
+    timer = CycleTimer(10.0)
+    with caplog.at_level(logging.DEBUG, logger=_TIMER_LOGGER):
+        _drive(timer, clock, work=0.12, ticks=2)
+        timer.log_episode_summary("test")
+        timer.log_run_summary()
+    slow = [r for r in caplog.records if r.getMessage().startswith("Control loop is running slower")]
+    assert [r.levelno for r in slow] == [level]
+    episode, run = _info_messages(caplog)
+    assert episode.startswith("Cadence (test)")
+    assert "ticks over the 100.0 ms work budget: 1/1 (100.0%)" in run
+
+
 def test_cycle_timer_does_not_report_the_startup_group(caplog, clock):
     # The interpolator primes its buffer with a single action, so inference runs
     # on two consecutive ticks at start-up and the first group legitimately runs

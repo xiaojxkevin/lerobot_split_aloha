@@ -1,0 +1,467 @@
+{
+  "benchmark": "near15-posalways-yawgain-eval-v1",
+  "source": "sealab_3090:/data/sea_disk1/xiesy/pi05-sim2real/eval/rollout/near15-posalways-yawgain-eval-v1/E031_step180000_subtask/id/episode_{index:02d}.mp4",
+  "selection": "Visible centers and diverse positions in frozen manifest order, video frame 0, first 320x240 head view",
+  "cases": [
+    {
+      "index": 0,
+      "seed": 930520000,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_00.pkl",
+        "sha256": "87c893ca5a47fb01347085d625db762cd3d7039477b3eb858ad5e043a2006f7e",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.8378255350004807,
+          0.1468055554859894,
+          -0.027390397054928073
+        ],
+        "white": [
+          0.7087793912163284,
+          0.06488663738625952,
+          0.3244403390171766
+        ],
+        "teal": [
+          0.737377007105736,
+          -0.16826180539087904,
+          0.6143386028618258
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          105,
+          90
+        ],
+        "white": [
+          142,
+          138
+        ],
+        "teal": [
+          275,
+          129
+        ]
+      },
+      "episode": 0,
+      "file": "id0.png",
+      "sha256": "d29e30f762dd49472d5524552027b8945e7cf5724a9d140e8896cbe2acdc7135"
+    },
+    {
+      "index": 2,
+      "seed": 930520002,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_02.pkl",
+        "sha256": "bb20c069c88db9bb12340c5c31b38ece211793194959e5e8896ae18e7eff61f6",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.7821870437714356,
+          0.23481258312283623,
+          -2.6379923495530844
+        ],
+        "white": [
+          0.8196266866587101,
+          0.07138713164771852,
+          -2.0118920717610846
+        ],
+        "teal": [
+          0.6750777853169762,
+          -0.12361162646799387,
+          1.8835166268251724
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          54,
+          107
+        ],
+        "white": [
+          142,
+          96
+        ],
+        "teal": [
+          257,
+          156
+        ]
+      },
+      "episode": 1,
+      "file": "id1.png",
+      "sha256": "7ef2a9ead91d3305939f8017d943f64a0009cce1adead93faeef0cc68d199da1"
+    },
+    {
+      "index": 3,
+      "seed": 930520003,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_03.pkl",
+        "sha256": "e72e04387c3a4b4f0cf3bf7cffb54ea2d7f1cb3dbbbe4bab121fd2961f079c0b",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.7828031060936707,
+          0.17129531486489957,
+          -2.908428862191158
+        ],
+        "white": [
+          0.7831829708295999,
+          -0.048279499737602635,
+          -1.8236258360294142
+        ],
+        "teal": [
+          0.8443231718983313,
+          -0.20455471157793853,
+          1.9013234703459787
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          88,
+          108
+        ],
+        "white": [
+          205,
+          110
+        ],
+        "teal": [
+          279,
+          91
+        ]
+      },
+      "episode": 2,
+      "file": "id2.png",
+      "sha256": "ed3a8b4d0acdadd8583108e08860f5b738feca5579ee187460f418226adb8f34"
+    },
+    {
+      "index": 4,
+      "seed": 930520004,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_04.pkl",
+        "sha256": "f4e27848b877bc492e3823a687edc03ee413df57e546cb06396414c08810e7d6",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.8477245141181018,
+          0.22764914904159142,
+          -0.6393445480712936
+        ],
+        "white": [
+          0.652565841703353,
+          -0.05864563738125063,
+          -0.7483645727967341
+        ],
+        "teal": [
+          0.8059188615847183,
+          -0.20196577960649592,
+          2.737700055033283
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          66,
+          86
+        ],
+        "white": [
+          219,
+          166
+        ],
+        "teal": [
+          283,
+          104
+        ]
+      },
+      "episode": 3,
+      "file": "id3.png",
+      "sha256": "5d83d901705e72067454d201f582816451569d15be32565854b4cdf376ab2a66"
+    },
+    {
+      "index": 5,
+      "seed": 930520005,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_05.pkl",
+        "sha256": "5379a4e7d1ea8d7f47270d167c2faa91637b2404f63fd99f92d3bcb63cb1d40b",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.6356083308908593,
+          0.1778164171782215,
+          -2.694936806044827
+        ],
+        "white": [
+          0.7891466239464735,
+          -0.0021480443640940206,
+          1.1117481191921144
+        ],
+        "teal": [
+          0.7741768066577656,
+          -0.16075988692607576,
+          1.4100034946182376
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          66,
+          172
+        ],
+        "white": [
+          180,
+          108
+        ],
+        "teal": [
+          266,
+          115
+        ]
+      },
+      "episode": 4,
+      "file": "id4.png",
+      "sha256": "b88fa2202a332bddf2dd87e2e1e30bc4e543a0f6411b4dd6520d9bf3e7efff8d"
+    },
+    {
+      "index": 7,
+      "seed": 930520007,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_07.pkl",
+        "sha256": "6cba622c91331f732e0db795c57945b51150c4cbadea1f8b2d8dc4d8d45fc4df",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.6905820127520133,
+          0.19177157713310283,
+          -1.357573077033721
+        ],
+        "white": [
+          0.6386008275528301,
+          -0.019180970648554202,
+          1.7120627358339169
+        ],
+        "teal": [
+          0.7055938877980295,
+          -0.18018011673307482,
+          -3.1233267504971467
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          65,
+          145
+        ],
+        "white": [
+          195,
+          173
+        ],
+        "teal": [
+          287,
+          142
+        ]
+      },
+      "episode": 5,
+      "file": "id5.png",
+      "sha256": "dc2c31394791f798389402cf2d947b480528e3a784385a7e14418de7f5f53a72"
+    },
+    {
+      "index": 11,
+      "seed": 930520011,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_11.pkl",
+        "sha256": "a894a241f30fa90434bd1b616729de2f3278c8f7447f5460b278c9604ad625f9",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.6458493985444057,
+          0.22207784808725098,
+          -1.27335381210564
+        ],
+        "white": [
+          0.7144594215385007,
+          0.03895912297764973,
+          -2.7958431033548985
+        ],
+        "teal": [
+          0.608404205341442,
+          -0.12008172012663511,
+          1.436560766427295
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          39,
+          166
+        ],
+        "white": [
+          158,
+          136
+        ],
+        "teal": [
+          265,
+          191
+        ]
+      },
+      "episode": 6,
+      "file": "id6.png",
+      "sha256": "d0ceda8e108eb36dd4ab539cff4c9c59f628badd6d3ebe833c6775e5c501e3f2"
+    },
+    {
+      "index": 12,
+      "seed": 930520012,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_12.pkl",
+        "sha256": "d9bc9111af8ca3cfa3e3501cc9558fe18526009de0767e6c9de8d6dea29733e7",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.7323406164984883,
+          0.22165801527782986,
+          -0.97153373475378
+        ],
+        "white": [
+          0.7553143082562327,
+          0.07813445410200466,
+          2.8601254585444487
+        ],
+        "teal": [
+          0.6353735959452378,
+          -0.09100034958776979,
+          2.0122795472928487
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          54,
+          127
+        ],
+        "white": [
+          136,
+          119
+        ],
+        "teal": [
+          242,
+          175
+        ]
+      },
+      "episode": 7,
+      "file": "id7.png",
+      "sha256": "558172b9eb59528d661db0c343fa88b94c9ce36b27d6bc8d36610d6d06d3a36e"
+    },
+    {
+      "index": 16,
+      "seed": 930520016,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_16.pkl",
+        "sha256": "6af39ebcff3105bbc3742aaeb3dc036c2f827d49f7ffe318a7c57bc795ecce9d",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.6217464532255238,
+          0.11560965319782522,
+          -1.5653592401805174
+        ],
+        "white": [
+          0.7345730647274407,
+          -0.04800458750791435,
+          -0.0474782512345957
+        ],
+        "teal": [
+          0.796106257050923,
+          -0.199504572182427,
+          2.034595523557349
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          105,
+          180
+        ],
+        "white": [
+          207,
+          129
+        ],
+        "teal": [
+          283,
+          107
+        ]
+      },
+      "episode": 8,
+      "file": "id8.png",
+      "sha256": "96a77da0e1009a89416d72e419034230410d3a606940d2b104a4416ca064768e"
+    },
+    {
+      "index": 19,
+      "seed": 930520019,
+      "group": "id",
+      "manifest_sha256": "5e881fd3856d30e5a362499009d0c5ff161d3e7dbc5b6114eb188a4652851b14",
+      "initial_state": {
+        "path": "initial_states/id/episode_19.pkl",
+        "sha256": "0cef20f957c5d3c5402650010c9e69011f1083389210e06193302a3bfb881a0b",
+        "proposal": 0
+      },
+      "table_z": 0.894,
+      "layout": {
+        "yellow": [
+          0.6204796259276615,
+          0.08493609828551654,
+          2.119254826550778
+        ],
+        "white": [
+          0.6427826179598706,
+          -0.07718544579197877,
+          0.7202721267404666
+        ],
+        "teal": [
+          0.7682836337467505,
+          -0.21141309921084356,
+          0.28176175664377334
+        ]
+      },
+      "rim_center_320x240": {
+        "yellow": [
+          126,
+          182
+        ],
+        "white": [
+          232,
+          171
+        ],
+        "teal": [
+          294,
+          117
+        ]
+      },
+      "episode": 9,
+      "file": "id9.png",
+      "sha256": "4426c0a8ac7e66c650937c39a7fc2f0a699deae7ef91f0a84f6af2fbef21793a"
+    }
+  ]
+}

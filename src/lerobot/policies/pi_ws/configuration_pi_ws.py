@@ -27,6 +27,8 @@ class PiWSConfig(PreTrainedConfig):
     n_action_steps: int = 16
     rtc_training_max_delay: int = 10
     request_timeout_s: float = 5.0
+    e031: bool = False
+    e032: bool = False
     camera_name_map: dict[str, str] = field(
         default_factory=lambda: {
             "fixed_front": "cam_high",
@@ -47,7 +49,15 @@ class PiWSConfig(PreTrainedConfig):
             raise ValueError("request_timeout_s must be finite and positive.")
         if not self.camera_name_map or len(set(self.camera_name_map.values())) != len(self.camera_name_map):
             raise ValueError("PiWS camera mappings must be nonempty and unique.")
+        if self.e031 and self.e032:
+            raise ValueError("Choose either E031 or E032.")
+        if self.yawgain_variant and (self.chunk_size, self.n_action_steps, self.rtc_training_max_delay) != (25, 25, 0):
+            raise ValueError("E031/E032 require 25 absolute TCP16 targets, 25 execution steps and RTC disabled.")
         self.validate_features()
+
+    @property
+    def yawgain_variant(self) -> str:
+        return "e032" if self.e032 else "e031" if self.e031 else ""
 
     def validate_features(self) -> None:
         self.input_features = {

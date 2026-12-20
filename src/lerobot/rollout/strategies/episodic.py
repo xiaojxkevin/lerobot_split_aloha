@@ -31,7 +31,10 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import math
+import os
 import time
+from pathlib import Path
 from threading import Event
 
 from lerobot.common.control_utils import (
@@ -91,6 +94,7 @@ class EpisodicStrategy(RolloutStrategy):
         self._accept_episode_keys = False
         self._waiting_at_zero = False
         self._start_next_episode = Event()
+        self._id_layouts = None
 
     def setup(self, ctx: RolloutContext) -> None:
         """Start the inference engine and attach the keyboard listener."""
@@ -126,8 +130,12 @@ class EpisodicStrategy(RolloutStrategy):
             return
         if key == "esc" or (self._accept_episode_keys and key in {"left", "right"}):
             apply_recording_control(key, self._events)
-        elif self._waiting_at_zero and key.lower() == "n":
-            self._start_next_episode.set()
+        elif self._waiting_at_zero:
+            layouts = self._id_layouts
+            if key.lower() == "n" and (layouts is None or layouts.can_start()):
+                self._start_next_episode.set()
+            elif layouts is not None and key in {"up", "down"}:
+                layouts.alpha = max(0.0, min(1.0, layouts.alpha + (0.05 if key == "up" else -0.05)))
 
     @staticmethod
     def _piperx_follower(ctx: RolloutContext) -> BiPiperXFollower:
@@ -154,25 +162,49 @@ class EpisodicStrategy(RolloutStrategy):
         return homed
 
     def _wait_at_piperx_zero(self, ctx: RolloutContext, events: dict[str, bool]) -> None:
-        arms = self._piperx_follower(ctx).arms
+        follower = self._piperx_follower(ctx)
+        arms = follower.arms
+        layouts = self._id_layouts
+        if layouts is not None:
+            layouts.begin(follower.cameras["fixed_front"], self._require_dataset(ctx.data).num_episodes)
         stopping = ctx.runtime.shutdown_event.is_set
         self._start_next_episode.clear()
         self._waiting_at_zero = True
-        logger.info("Arms at joint zero. Reset the scene, clear the workspace, then press n. Esc ends the session.")
+        logger.info(
+            "Manual reset: motion commands paused. Restore host CAN on both arms, "
+            "clear the workspace and press n. Esc ends the session."
+        )
         try:
             while not stopping() and not events["stop_recording"]:
-                for arm in arms:
-                    check_status(arm, expected_motion_mode=arm.driver.ARM_STATUS.ModeFeedback.MOVE_J)
-                    check_enabled(arm, "episode reset")
+                if layouts is not None:
+                    layouts.check()
+                if not self._start_next_episode.wait(0.05):
+                    continue
                 if stopping() or events["stop_recording"]:
                     break
-                if self._start_next_episode.is_set():
-                    break
-                for arm in arms:
-                    arm.driver.move_js([0.0] * 6)
-                self._start_next_episode.wait(1.0 / ctx.runtime.cfg.fps)
+                # Teaching is allowed during reset. Only an explicit request can resume motion.
+                try:
+                    for arm in arms:
+                        check_status(
+                            arm, require_can_control=True,
+                            expected_motion_mode=arm.driver.ARM_STATUS.ModeFeedback.MOVE_J,
+                        )
+                        check_enabled(arm, "episode restart")
+                        # Match the joint-zero tolerance used by home_arms().
+                        positions = arm.get_joint_positions()
+                        if len(positions) != 6 or not all(abs(q) <= math.radians(3.0) for q in positions):
+                            raise RuntimeError(f"{arm.config.port}: joint feedback outside zero tolerance (3 deg).")
+                    if layouts is not None and not layouts.can_start():
+                        raise RuntimeError("Waiting for a fresh layout image.")
+                except (RuntimeError, TimeoutError) as exc:
+                    self._start_next_episode.clear()
+                    logger.warning("Still paused. %s Check both arms and press n again.", exc)
+                    continue
+                break
         finally:
             self._waiting_at_zero = False
+            if layouts is not None:
+                layouts.end()
 
     def run(self, ctx: RolloutContext) -> None:
         """Main multi-episode recording loop."""
@@ -191,6 +223,12 @@ class EpisodicStrategy(RolloutStrategy):
         episode_time_s = dataset_cfg.episode_time_s
         reset_time_s = dataset_cfg.reset_time_s
         num_episodes = dataset_cfg.num_episodes
+        if self.config.piperx_episode_home and os.getenv("ID10_DIR"):
+            from lerobot.utils.id10 import IDLayouts
+
+            self._id_layouts = IDLayouts(
+                Path(os.environ["ID10_DIR"]), dataset.root, cfg.policy.yawgain_variant, num_episodes
+            )
         play_sounds = cfg.play_sounds
         if self.config.piperx_episode_home:
             logger.info(
@@ -225,9 +263,13 @@ class EpisodicStrategy(RolloutStrategy):
                             break
                         if events["stop_recording"] or ctx.runtime.shutdown_event.is_set():
                             break
+                        if self._id_layouts is not None:
+                            self._id_layouts.snapshot(self._piperx_follower(ctx).cameras["fixed_front"], episode_index)
                         logger.info("Episode %d policy running", episode_index)
 
                     self._start_episode(robot, timer)
+                    if self.config.piperx_episode_home and getattr(cfg.policy, "yawgain_variant", ""):
+                        ctx.policy.policy.start_episode_trace(dataset.root, episode_index)
 
                     log_say(f"Recording episode {episode_index}", play_sounds)
                     self._accept_episode_keys = self.config.piperx_episode_home

@@ -42,7 +42,14 @@ LAYOUT_REFERENCE=${LAYOUT_REFERENCE:-"$HOME/Documents/sim2real_ref/stack_bowls/e
 LAYOUT_DISPLAY_IP=${LAYOUT_DISPLAY_IP:-}
 LAYOUT_DISPLAY_PORT=${LAYOUT_DISPLAY_PORT:-9876}
 
-if command -v uv >/dev/null 2>&1; then
+if [[ "${PIWS_E031:-0}" == 1 || "${PIWS_E032:-0}" == 1 ]]; then
+    if [[ ! -x .venv/bin/lerobot-rollout || ! -x .venv/bin/python ]]; then
+        echo "E031/E032 require the Split-ALOHA workspace .venv." >&2
+        exit 1
+    fi
+    rollout_command=(.venv/bin/python .venv/bin/lerobot-rollout)
+    python_command=(.venv/bin/python)
+elif command -v uv >/dev/null 2>&1; then
     rollout_command=(uv run --no-sync lerobot-rollout)
     python_command=(uv run --no-sync python)
 elif [[ -x .venv/bin/lerobot-rollout && -x .venv/bin/python ]]; then
@@ -51,6 +58,19 @@ elif [[ -x .venv/bin/lerobot-rollout && -x .venv/bin/python ]]; then
 else
     echo "Install the Split-ALOHA environment to run lerobot-rollout." >&2
     exit 1
+fi
+
+episode_duration=40
+policy_steps="16 executed / 50 predicted at 30 Hz"
+policy_args=(--policy.chunk_size=50 --policy.n_action_steps=16)
+if [[ "${PIWS_E031:-0}" == 1 || "${PIWS_E032:-0}" == 1 ]]; then
+    variant=e031
+    if [[ "${PIWS_E032:-0}" == 1 ]]; then
+        variant=e032
+    fi
+    episode_duration=120
+    policy_steps="${variant^^}: 25 executed / 50 predicted at 30 Hz (absolute TCP16, local cuRobo IK)"
+    policy_args=("--policy.$variant=true" --policy.chunk_size=25 --policy.n_action_steps=25)
 fi
 
 cameras="{
@@ -68,14 +88,13 @@ rollout_command+=(
     --robot.cameras="$cameras"
     --policy.type=pi_ws
     --policy.endpoint="$D4RT_ENDPOINT"
-    --policy.chunk_size=50
-    --policy.n_action_steps=16
+    "${policy_args[@]}"
     --policy.rtc_training_max_delay=0
     --inference.type=sync
     --strategy.type=episodic
     --strategy.piperx_episode_home=true
     --fps=30
-    --duration=40
+    --duration="$episode_duration"
     --dataset.repo_id="$DATASET_REPO_ID"
     --dataset.root="$DATASET_ROOT"
     --dataset.single_task="$TASK"
@@ -92,13 +111,13 @@ if [[ -n "$LAYOUT_DISPLAY_IP" ]]; then
 fi
 
 printf '[info] %-22s = %s\n' \
-    'deployment' 'pi05-sim2real (PiWS · sync · joint14)' \
+    'deployment' 'pi05-sim2real (PiWS · sync · pyAgxArm)' \
     'output' "$DATASET_ROOT" \
     'dataset' "$DATASET_REPO_ID" \
     'policy endpoint' "$D4RT_ENDPOINT" \
     'task' "$TASK" \
-    'episode defaults' "$NUM_EPISODES episodes, 40 s per episode" \
-    'policy steps' '16 executed / 50 predicted at 30 Hz' \
+    'episode defaults' "$NUM_EPISODES episodes, $episode_duration s per episode" \
+    'policy steps' "$policy_steps" \
     'camera serials' "front=$FRONT_SERIAL left=$LEFT_SERIAL right=$RIGHT_SERIAL" \
     'camera settings' "640x480 RGB @ 30 FPS, exposure=$EXPOSURE, warmup=3 s" \
     'initial layout' "$LAYOUT_REFERENCE" \

@@ -677,7 +677,17 @@ def build_rollout_context(
         # Keep hardware closed while loading resources that may block robot control threads.
         if pi_ws is not None:
             pi_ws.connect()
+            if pi_ws.config.yawgain_variant:
+                from lerobot.robots.bi_piperx_follower.controller_limits import PiperControllerLimits
+
+                caps = PiperControllerLimits.load(robot.config.controller_limits_path)
+                pi_ws.prepare_ik(cfg.fps, caps.joint_max_speed_rad_s, caps.joint_max_acceleration_rad_s2)
         hardware = _connect_rollout_hardware(robot_wrapper, teleop)
+        if pi_ws is not None and pi_ws.config.yawgain_variant:
+            pi_ws.set_joint_limits(
+                [arm.limits for arm in robot.arms],
+                (robot.arms[0].config.gripper_max_width_m, robot.arms[1].config.gripper_max_width_m),
+            )
 
         logger.info("Rollout context assembled successfully")
         return RolloutContext(

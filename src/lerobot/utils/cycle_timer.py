@@ -26,6 +26,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import logging
+import os
 import time
 from collections.abc import Callable, Iterator
 
@@ -217,6 +218,8 @@ class CycleTimer:
         self.tick_interval = 1.0 / (fps * multiplier)
         self.cycle_interval = 1.0 / fps
         self.records_data = records_data
+        # Only the per-cycle message changes level. Keep overrun stats in the episode summary.
+        self._slow_loop_level = logging.DEBUG if os.getenv("LEROBOT_SLOW_LOOP_DEBUG") == "1" else logging.WARNING
         self._report = report if report is not None else logger.info
         # Pacing anchor — re-anchored by ``new_cycle``.
         self._cycle_start: float | None = None
@@ -404,7 +407,8 @@ class CycleTimer:
                         if self.records_data
                         else "Robot control might be unstable."
                     )
-                    logger.warning(
+                    logger.log(
+                        self._slow_loop_level,
                         f"Control loop is running slower ({1 / group_work:.1f} Hz) than the target FPS "
                         f"({self.fps:g} Hz). {consequence} Common causes are: 1) Camera FPS not keeping up "
                         "2) Policy inference (action or text) taking too long 3) CPU starvation"
